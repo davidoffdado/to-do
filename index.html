@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>To-Do con Progetti</title>
+  <style>
+    :root{
+      --bg: #0f172a;            /* slate-900 */
+      --panel: #111827;         /* gray-900 */
+      --muted: #9ca3af;         /* gray-400 */
+      --text: #e5e7eb;          /* gray-200 */
+      --accent: #22c55e;        /* green-500 */
+      --accent-2:#3b82f6;       /* blue-500 */
+      --danger: #ef4444;        /* red-500 */
+      --warn: #f59e0b;          /* amber-500 */
+      --ok: #10b981;            /* emerald-500 */
+      --ring: #334155;          /* slate-700 */
+      --chip: #1f2937;          /* gray-800 */
+      --shadow: 0 10px 20px rgba(0,0,0,.35);
+      --radius: 14px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:linear-gradient(145deg,#0b1226 0%, #0f172a 40%, #0b1226 100%);
+      color:var(--text);
+      font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;
+    }
+
+    /* Layout */
+    .app{
+      display:grid;
+      grid-template-columns: 280px 1fr;
+      min-height:100dvh;
+    }
+    aside{
+      border-right:1px solid var(--ring);
+      padding:18px;
+      background:rgba(17,24,39,.66);
+      backdrop-filter:saturate(140%) blur(10px);
+    }
+    main{
+      padding:22px clamp(16px,4vw,42px);
+    }
+
+    /* Header */
+    .brand{
+      display:flex; align-items:center; gap:10px; margin-bottom:18px;
+    }
+    .logo{
+      width:36px; height:36px; border-radius:10px;
+      background: conic-gradient(from 210deg, var(--accent), var(--accent-2));
+      box-shadow: var(--shadow);
+    }
+    h1{font-size:20px; margin:0;}
+    .muted{color:var(--muted)}
+
+    /* Projects */
+    .section-title{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin:18px 0 10px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);
+    }
+    .project-list{display:flex; flex-direction:column; gap:6px;}
+    .project{
+      display:flex; align-items:center; gap:10px;
+      padding:10px 12px; border-radius:12px; cursor:pointer; user-select:none;
+      background:transparent; border:1px dashed transparent;
+    }
+    .project:hover{background:#0b1226; border-color:var(--ring)}
+    .project.active{background:#0b1a33; border-color:#1f2a44}
+    .project .count{margin-left:auto; color:var(--muted); font-size:12px}
+    .project .del{
+      margin-left:6px; opacity:.75; display:none;
+      font-size:12px; color:var(--muted);
+    }
+    .project:hover .del{display:inline}
+    .pill{
+      display:inline-flex; align-items:center; gap:6px;
+      border:1px solid var(--ring); background:var(--chip); padding:8px 10px; border-radius:999px;
+    }
+    .sidebar-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:14px}
+
+    /* Buttons & inputs */
+    button, .btn{
+      appearance:none; border:1px solid var(--ring); background:var(--chip);
+      color:var(--text); padding:10px 12px; border-radius:12px; cursor:pointer;
+    }
+    button:hover{filter:brightness(1.08)}
+    .btn-primary{background:linear-gradient(135deg, #2563eb, #22c55e); border:0;}
+    .btn-danger{background:linear-gradient(135deg, #ef4444, #f59e0b); border:0; color:white}
+    .icon-btn{padding:8px 10px}
+    input, select, textarea{
+      width:100%; padding:10px 12px; border-radius:12px; border:1px solid var(--ring);
+      background:var(--chip); color:var(--text); outline:none;
+    }
+    label{font-size:12px; color:var(--muted)}
+    .row{display:grid; gap:12px; grid-template-columns:repeat(12,1fr)}
+    .col-6{grid-column:span 6}
+    .col-4{grid-column:span 4}
+    .col-8{grid-column:span 8}
+    .col-12{grid-column:span 12}
+
+    /* Main header */
+    .topbar{
+      display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:14px;
+    }
+    .topbar h2{margin:0; font-size:22px}
+    .spacer{flex:1}
+
+    /* Todo list cards */
+    .todo-list{display:grid; gap:10px}
+    .card{
+      border:1px solid var(--ring); background:rgba(17,24,39,.6);
+      border-radius:var(--radius); padding:12px; box-shadow: var(--shadow);
+    }
+    .todo{
+      display:grid; grid-template-columns: auto 1fr auto; gap:12px; align-items:center;
+    }
+    .todo-title{font-weight:600}
+    .todo-meta{display:flex; gap:8px; align-items:center; color:var(--muted); font-size:13px}
+    .priority{width:10px; height:10px; border-radius:50%}
+    .prio-low{background:var(--ok)}
+    .prio-med{background:var(--warn)}
+    .prio-high{background:var(--danger)}
+    .due-badge{
+      padding:4px 8px; border-radius:999px; border:1px solid var(--ring); background:var(--chip);
+    }
+    .todo-actions{display:flex; gap:6px}
+    .todo.done .todo-title{ text-decoration: line-through; color:var(--muted)}
+    details summary{ list-style:none; cursor:pointer}
+    details[open] .summary-row{margin-bottom:10px}
+    .summary-row{display:grid; grid-template-columns: auto 1fr auto; gap:12px; align-items:center}
+    .desc{white-space:pre-wrap; color:var(--text)}
+
+    /* Modal */
+    .modal-backdrop{
+      position:fixed; inset:0; background:rgba(0,0,0,.55);
+      display:none; place-items:center; padding:16px; z-index:10;
+    }
+    .modal{width:min(720px, 100%); background:var(--panel); border:1px solid var(--ring);
+      border-radius:18px; padding:16px; box-shadow: var(--shadow);
+    }
+    .modal-header{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px}
+    .modal-actions{display:flex; gap:10px; justify-content:flex-end}
+
+    .empty{
+      border:1px dashed var(--ring); background:rgba(255,255,255,.02);
+      border-radius:var(--radius); padding:22px; text-align:center; color:var(--muted)
+    }
+
+    /* Checklist */
+    .checklist{display:flex; flex-direction:column; gap:6px}
+    .check-row{display:flex; gap:8px; align-items:center}
+    .check-row input[type="text"]{flex:1}
+
+    /* Small helpers */
+    .nowrap{white-space:nowrap}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Progetti</h1>
+          <div class="muted" style="font-size:12px">Gestisci liste separate</div>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>Tutte le liste</span>
+        <button class="icon-btn" id="btnNewProject" title="Nuovo progetto">＋</button>
+      </div>
+
+      <div id="projectList" class="project-list" role="navigation" aria-label="Projects"></div>
+
+      <div class="sidebar-actions">
+        <span class="pill" id="btnExport" title="Esporta JSON">⬇️ Esporta</span>
+        <span class="pill" id="btnImport" title="Importa JSON">⬆️ Importa</span>
+      </div>
+
+      <input id="fileImport" type="file" accept="application/json" class="hidden" />
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <h2 id="currentProjectTitle">–</h2>
+        <span class="muted" id="openCount"></span>
+        <div class="spacer"></div>
+        <button class="btn-primary" id="btnNewTodo">Nuovo To-Do</button>
+      </div>
+
+      <section id="todoList" class="todo-list"></section>
+      <div id="emptyState" class="empty hidden">Nessun elemento qui. Crea il tuo primo to-do!</div>
+    </main>
+  </div>
+
+  <!-- Modal: Add/Edit Todo -->
+  <div class="modal-backdrop" id="todoModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Nuovo To-Do</h3>
+        <button class="icon-btn" id="modalClose" aria-label="Chiudi">✕</button>
+      </div>
+
+      <form id="todoForm" class="card">
+        <input type="hidden" name="id" />
+        <div class="row">
+          <div class="col-8">
+            <label>Titolo</label>
+            <input name="title" placeholder="Esempio: Comprare il latte" required />
+          </div>
+          <div class="col-4">
+            <label>Scadenza</label>
+            <input type="date" name="dueDate" />
+          </div>
+          <div class="col-12">
+            <label>Descrizione</label>
+            <textarea name="description" rows="3" placeholder="Dettagli, link, ecc."></textarea>
+          </div>
+          <div class="col-6">
+            <label>Priorità</label>
+            <select name="priority">
+              <option value="low">Bassa</option>
+              <option value="med">Media</option>
+              <option value="high">Alta</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label>Progetto</label>
+            <select name="projectId" id="projectSelect"></select>
+          </div>
+
+          <div class="col-12">
+            <label>Checklist (facoltativa)</label>
+            <div id="checklist" class="checklist"></div>
+            <button type="button" id="btnAddCheck" class="icon-btn" style="margin-top:8px">＋ Aggiungi voce</button>
+          </div>
+        </div>
+
+        <div class="modal-actions" style="margin-top:12px">
+          <button type="button" id="btnDeleteTodo" class="btn-danger hidden">Elimina</button>
+          <div class="spacer"></div>
+          <button type="button" id="btnCancel">Annulla</button>
+          <button type="submit" class="btn-primary">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    /***********************
+     * utils/date helpers  *
+     ***********************/
+    const fmtDate = (isoOrEmpty) => {
+      if (!isoOrEmpty) return "—";
+      const d = new Date(isoOrEmpty);
+      if (Number.isNaN(d.getTime())) return "—";
+      // yyyy-mm-dd to locale friendly
+      return d.toLocaleDateString(undefined, {year:"numeric", month:"short", day:"2-digit"});
+    };
+    const todayIso = () => new Date().toISOString().slice(0,10);
+
+    /***********************
+     * Domain models       *
+     ***********************/
+    class ChecklistItem{
+      constructor(text = "", done = false, id = crypto.randomUUID()){
+        this.id = id;
+        this.text = text;
+        this.done = done;
+      }
+    }
+
+    class Todo{
+      constructor({title, description="", dueDate="", priority="low", notes="", checklist=[], done=false, id=crypto.randomUUID()}){
+        this.id = id;
+        this.title = title?.trim() || "Senza titolo";
+        this.description = description;
+        this.dueDate = dueDate;   // yyyy-mm-dd
+        this.priority = priority; // low | med | high
+        this.notes = notes;
+        this.checklist = checklist.map(c => c instanceof ChecklistItem ? c : new ChecklistItem(c.text, c.done, c.id));
+        this.done = done;
+        this.createdAt = new Date().toISOString();
+        this.updatedAt = this.createdAt;
+      }
+      toggleDone(){ this.done = !this.done; this.touch(); }
+      setPriority(p){ this.priority = p; this.touch(); }
+      touch(){ this.updatedAt = new Date().toISOString(); }
+    }
+
+    class Project{
+      constructor({name, id=crypto.randomUUID(), todos=[]}){
+        this.id = id;
+        this.name = name?.trim() || "Senza nome";
+        this.todos = todos.map(t => t instanceof Todo ? t : new Todo(t));
+        this.createdAt = new Date().toISOString();
+        this.updatedAt = this.createdAt;
+      }
+      addTodo(todo){ this.todos.push(todo); this.touch(); }
+      removeTodo(todoId){ this.todos = this.todos.filter(t => t.id !== todoId); this.touch(); }
+      touch(){ this.updatedAt = new Date().toISOString(); }
+      openCount(){ return this.todos.filter(t => !t.done).length; }
+    }
+
+    /***********************
+     * Persistence layer   *
+     ***********************/
+    const STORAGE_KEY = "todo_projects_v1";
+    const saveState = (projects, selectedId) => {
+      const raw = JSON.stringify({projects, selectedId});
+      localStorage.setItem(STORAGE_KEY, raw);
+    };
+    const loadState = () => {
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return null;
+        const parsed = JSON.parse(raw);
+        // Re-hydrate models (no functions in JSON)
+        const projects = (parsed.projects || []).map(p => new Project(p));
+        const selectedId = parsed.selectedId || projects[0]?.id || null;
+        return {projects, selectedId};
+      }catch(e){
+        console.warn("localStorage corrupted, resetting.", e);
+        return null;
+      }
+    };
+
+    /***********************
+     * Application store   *
+     ***********************/
+    const Store = (() => {
+      let projects = [];
+      let selectedProjectId = null;
+
+      const hydrate = () => {
+        const data = loadState();
+        if(data){
+          projects = data.projects;
+          selectedProjectId = data.selectedId;
+        }else{
+          const inbox = new Project({name:"Inbox"});
+          projects = [inbox];
+          selectedProjectId = inbox.id;
+          // Seed example
+          inbox.addTodo(new Todo({title:"Benvenuto! Modifica o elimina questo to-do.", priority:"med", dueDate: todayIso()}));
+        }
+        persist();
+      };
+
+      const persist = () => saveState(projects, selectedProjectId);
+
+      const getProjects = () => projects.slice();
+      const getSelected = () => projects.find(p => p.id === selectedProjectId) || projects[0] || null;
+      const selectProject = (id) => { selectedProjectId = id; persist(); };
+
+      const addProject = (name) => {
+        const p = new Project({name});
+        projects.push(p); persist();
+        return p;
+      };
+      const removeProject = (id) => {
+        const idx = projects.findIndex(p => p.id === id);
+        if(idx <= 0) { // prevent deleting first (default) project
+          return false;
+        }
+        const [removed] = projects.splice(idx,1);
+        // move its todos into Inbox (index 0)
+        projects[0].todos.push(...removed.todos);
+        if(selectedProjectId === id) selectedProjectId = projects[0].id;
+        persist();
+        return true;
+      };
+
+      const upsertTodo = (payload) => {
+        // If payload.id exists, update, else create in project
+        const project = projects.find(p => p.id === payload.projectId) || getSelected();
+        if(!payload.id){
+          const todo = new Todo(payload);
+          project.addTodo(todo);
+          persist();
+          return todo;
+        }else{
+          // find existing in any project (allow moving across projects)
+          let found = null, fromProject = null;
+          for(const p of projects){
+            const t = p.todos.find(td => td.id === payload.id);
+            if(t){ found = t; fromProject = p; break; }
+          }
+          if(!found) return null;
+
+          // If moved to different project:
+          if(fromProject.id !== project.id){
+            fromProject.removeTodo(found.id);
+            project.addTodo(found);
+          }
+          found.title = payload.title?.trim() || found.title;
+          found.description = payload.description ?? found.description;
+          found.dueDate = payload.dueDate ?? found.dueDate;
+          found.priority = payload.priority ?? found.priority;
+          found.checklist = (payload.checklist || []).map(c => new ChecklistItem(c.text, c.done, c.id));
+          found.touch();
+          persist();
+          return found;
+        }
+      };
+
+      const deleteTodo = (todoId) => {
+        for(const p of projects){
+          const before = p.todos.length;
+          p.removeTodo(todoId);
+          if(p.todos.length !== before){ persist(); return true; }
+        }
+        return false;
+      };
+
+      const toggleDone = (todoId) => {
+        for(const p of projects){
+          const t = p.todos.find(td => td.id === todoId);
+          if(t){ t.toggleDone(); persist(); return t; }
+        }
+        return null;
+      };
+
+      hydrate();
+      return { getProjects, getSelected, selectProject, addProject, removeProject, upsertTodo, deleteTodo, toggleDone };
+    })();
+
+    /***********************
+     * UI (DOM module)     *
+     ***********************/
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
+
+    const projectListEl = $("#projectList");
+    const currentProjectTitleEl = $("#currentProjectTitle");
+    const openCountEl = $("#openCount");
+    const todoListEl = $("#todoList");
+    const emptyStateEl = $("#emptyState");
+    const projectSelectEl = $("#projectSelect");
+
+    const renderProjects = () => {
+      const projects = Store.getProjects();
+      const selected = Store.getSelected();
+
+      projectListEl.innerHTML = "";
+      projects.forEach((p, idx) => {
+        const el = document.createElement("div");
+        el.className = "project";
+        if(selected && selected.id === p.id) el.classList.add("active");
+        el.innerHTML = `
+          <span>${idx===0 ? "📥" : "📁"} ${p.name}</span>
+          <span class="count">${p.openCount()}</span>
+          ${idx>0 ? `<button class="del icon-btn" title="Elimina progetto">🗑</button>` : ""}
+        `;
+        el.addEventListener("click", (ev) => {
+          if(ev.target.closest(".del")){
+            const ok = confirm(`Eliminare il progetto "${p.name}"?\nI suoi to-do verranno spostati in Inbox.`);
+            if(ok){ Store.removeProject(p.id); renderAll(); }
+            return;
+          }
+          Store.selectProject(p.id);
+          renderAll();
+        });
+        projectListEl.appendChild(el);
+      });
+
+      // Fill project select in modal
+      projectSelectEl.innerHTML = projects.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+      if(selected){ projectSelectEl.value = selected.id; }
+
+      // Header
+      currentProjectTitleEl.textContent = selected?.name || "—";
+      openCountEl.textContent = selected ? `${selected.openCount()} aperti` : "";
+    };
+
+    const renderTodos = () => {
+      const project = Store.getSelected();
+      const todos = project ? project.todos.slice() : [];
+      // Basic sort: done last, then by due date asc, priority (high first), then updated desc
+      const prioRank = {high:0, med:1, low:2};
+      todos.sort((a,b) => (a.done - b.done)
+        || ((a.dueDate||"") > (b.dueDate||"") ? 1 : (a.dueDate === b.dueDate ? 0 : -1))
+        || (prioRank[a.priority] - prioRank[b.priority])
+        || ((b.updatedAt||"") > (a.updatedAt||"") ? 1 : -1));
+
+      todoListEl.innerHTML = "";
+      if(todos.length === 0){
+        emptyStateEl.classList.remove("hidden");
+        return;
+      }
+      emptyStateEl.classList.add("hidden");
+
+      for(const t of todos){
+        const details = document.createElement("details");
+        details.className = "card todo" + (t.done ? " done" : "");
+        details.innerHTML = `
+          <summary class="summary-row">
+            <input type="checkbox" aria-label="Completato" ${t.done?"checked":""} />
+            <div>
+              <div class="todo-title">${escapeHtml(t.title)}</div>
+              <div class="todo-meta">
+                <span class="priority ${prioClass(t.priority)}" title="Priorità"></span>
+                <span class="due-badge nowrap">${fmtDate(t.dueDate)}</span>
+              </div>
+            </div>
+            <div class="todo-actions">
+              <button class="icon-btn btn-edit" title="Modifica">✏️</button>
+              <button class="icon-btn btn-del" title="Elimina">🗑</button>
+            </div>
+          </summary>
+          <div class="desc">${escapeHtml(t.description || "—")}</div>
+          ${renderChecklist(t)}
+        `;
+        // Toggle done
+        details.querySelector('input[type="checkbox"]').addEventListener("change", () => {
+          const updated = Store.toggleDone(t.id);
+          if(updated){ renderAll(); }
+        });
+        // Edit
+        details.querySelector(".btn-edit").addEventListener("click", (e) => {
+          e.preventDefault(); openModal(t);
+        });
+        // Delete
+        details.querySelector(".btn-del").addEventListener("click", (e) => {
+          e.preventDefault();
+          const ok = confirm(`Eliminare "${t.title}"?`);
+          if(ok){ Store.deleteTodo(t.id); renderAll(); }
+        });
+
+        todoListEl.appendChild(details);
+      }
+    };
+
+    const renderChecklist = (t) => {
+      if(!t.checklist?.length) return "";
+      return `
+        <div style="margin-top:10px">
+          <strong>Checklist</strong>
+          <ul style="margin:8px 0 0 0; padding-left:18px">
+          ${t.checklist.map(i => `
+            <li style="margin:3px 0; ${i.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">
+              ${escapeHtml(i.text)}
+            </li>
+          `).join("")}
+          </ul>
+        </div>
+      `;
+    };
+
+    const prioClass = (p) => p === "high" ? "prio-high" : p === "med" ? "prio-med" : "prio-low";
+    const escapeHtml = (s="") => s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    const renderAll = () => {
+      renderProjects();
+      renderTodos();
+    };
+
+    /***********************
+     * Modal logic         *
+     ***********************/
+    const modalBackdrop = $("#todoModal");
+    const modalClose = $("#modalClose");
+    const modalTitle = $("#modalTitle");
+    const todoForm = $("#todoForm");
+    const btnCancel = $("#btnCancel");
+    const btnDeleteTodo = $("#btnDeleteTodo");
+    const btnAddCheck = $("#btnAddCheck");
+    const checklistWrap = $("#checklist");
+
+    const openModal = (todoOrNull = null) => {
+      const projects = Store.getProjects();
+      checklistWrap.innerHTML = "";
+      if(todoOrNull){
+        modalTitle.textContent = "Modifica To-Do";
+        todoForm.id.value = todoOrNull.id;
+        todoForm.title.value = todoOrNull.title;
+        todoForm.description.value = todoOrNull.description || "";
+        todoForm.dueDate.value = todoOrNull.dueDate || "";
+        todoForm.priority.value = todoOrNull.priority || "low";
+        todoForm.projectId.value = (projects.find(p => p.todos.some(td => td.id === todoOrNull.id))?.id) || Store.getSelected()?.id || projects[0].id;
+        (todoOrNull.checklist || []).forEach(ci => addChecklistRow(ci.text, ci.done, ci.id));
+        btnDeleteTodo.classList.remove("hidden");
+        btnDeleteTodo.onclick = () => {
+          const ok = confirm(`Eliminare "${todoOrNull.title}"?`);
+          if(ok){ Store.deleteTodo(todoOrNull.id); closeModal(); renderAll(); }
+        };
+      }else{
+        modalTitle.textContent = "Nuovo To-Do";
+        todoForm.reset();
+        todoForm.id.value = "";
+        todoForm.priority.value = "low";
+        todoForm.projectId.value = Store.getSelected()?.id || Store.getProjects()[0].id;
+        btnDeleteTodo.classList.add("hidden");
+        addChecklistRow();
+      }
+      modalBackdrop.style.display = "grid";
+      setTimeout(() => todoForm.title.focus(), 0);
+    };
+    const closeModal = () => {
+      modalBackdrop.style.display = "none";
+      todoForm.reset();
+      checklistWrap.innerHTML = "";
+    };
+    modalClose.addEventListener("click", closeModal);
+    btnCancel.addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => { if(e.target === modalBackdrop) closeModal(); });
+
+    // Checklist UI
+    const addChecklistRow = (text="", done=false, id=crypto.randomUUID()) => {
+      const row = document.createElement("div");
+      row.className = "check-row";
+      row.dataset.id = id;
+      row.innerHTML = `
+        <input type="checkbox" ${done?"checked":""} />
+        <input type="text" placeholder="Voce..." value="${escapeHtml(text)}" />
+        <button type="button" class="icon-btn" title="Rimuovi">🗑</button>
+      `;
+      row.querySelector("button").addEventListener("click", () => row.remove());
+      checklistWrap.appendChild(row);
+      return row;
+    };
+    btnAddCheck.addEventListener("click", () => addChecklistRow());
+
+    // Submit
+    todoForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = new FormData(todoForm);
+      const checklist = $$("#checklist .check-row").map(r => ({
+        id: r.dataset.id,
+        text: r.querySelector('input[type="text"]').value.trim(),
+        done: r.querySelector('input[type="checkbox"]').checked
+      })).filter(x => x.text.length);
+
+      const payload = {
+        id: data.get("id") || null,
+        title: data.get("title"),
+        description: data.get("description"),
+        dueDate: data.get("dueDate"),
+        priority: data.get("priority"),
+        projectId: data.get("projectId"),
+        checklist
+      };
+      const res = Store.upsertTodo(payload);
+      if(res !== null){ closeModal(); renderAll(); }
+    });
+
+    /***********************
+     * Controls + actions  *
+     ***********************/
+    $("#btnNewProject").addEventListener("click", () => {
+      const name = prompt("Nome del nuovo progetto:");
+      if(name && name.trim()){
+        Store.addProject(name.trim());
+        renderAll();
+      }
+    });
+
+    $("#btnNewTodo").addEventListener("click", () => openModal());
+
+    // Export / Import (facoltativi ma utili)
+    const fileImport = $("#fileImport");
+    $("#btnExport").addEventListener("click", () => {
+      const blob = new Blob([localStorage.getItem("todo_projects_v1") || "{}"], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement("a"), {href:url, download:`todos-export-${new Date().toISOString().slice(0,10)}.json`});
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+    $("#btnImport").addEventListener("click", () => fileImport.click());
+    fileImport.addEventListener("change", async () => {
+      const file = fileImport.files?.[0]; if(!file) return;
+      const text = await file.text();
+      try{
+        const parsed = JSON.parse(text);
+        localStorage.setItem("todo_projects_v1", JSON.stringify(parsed));
+        location.reload();
+      }catch{
+        alert("File non valido.");
+      }
+    });
+
+    /***********************
+     * Boot                *
+     ***********************/
+    const initKeyboardShortcuts = () => {
+      document.addEventListener("keydown", (e) => {
+        if(e.key === "n" && (e.metaKey || e.ctrlKey)){ e.preventDefault(); openModal(); }
+        if(e.key === "Escape" && $("#todoModal").style.display === "grid"){ closeModal(); }
+      });
+    };
+
+    // Initial render
+    renderAll();
+    initKeyboardShortcuts();
+  </script>
+</body>
+</html>
